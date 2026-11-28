@@ -1,11 +1,19 @@
 """Extract Phase 10 motion fields and write side-by-side GIF sanity checks."""
 
+# ruff: noqa: E402
+
 from __future__ import annotations
 
 import argparse
 import csv
+import sys
 from pathlib import Path
 from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SOURCE_ROOT = PROJECT_ROOT / "src"
+if str(SOURCE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SOURCE_ROOT))
 
 import cv2
 import numpy as np
@@ -15,9 +23,6 @@ from PIL import Image, ImageDraw
 from violence_detection.detection.detect_track import load_yolo
 from violence_detection.inference import build_clip_crops
 from violence_detection.pde.field import extract_motion_field
-
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _read_manifest(path: Path) -> list[dict[str, str]]:
