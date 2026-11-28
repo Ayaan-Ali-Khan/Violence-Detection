@@ -1,0 +1,21 @@
+dev_id,dataset,split,relative_path,label,label_name,source_group,selection_seed,selection_rule
+violent_01,rwf2000,train,data/raw/rwf2000/train/Fight/Cce4ogHp_1.avi,1,violent,Cce4ogHp,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_02,rwf2000,train,data/raw/rwf2000/train/Fight/XRC_6WgxusI_0.avi,1,violent,XRC_6WgxusI,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_03,rwf2000,train,data/raw/rwf2000/train/Fight/ZVPU5c95_9renamed.avi,1,violent,ZVPU5c95_9renamed,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_04,rwf2000,train,data/raw/rwf2000/train/Fight/ZnRk8nWJ548_0.avi,1,violent,ZnRk8nWJ548,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_05,rwf2000,train,data/raw/rwf2000/train/Fight/gnBmOf7v_0.avi,1,violent,gnBmOf7v,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_06,rwf2000,train,data/raw/rwf2000/train/Fight/AkTZX27QhjE_1.avi,1,violent,AkTZX27QhjE,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_07,rwf2000,train,data/raw/rwf2000/train/Fight/NpznjZe7A2M_0.avi,1,violent,NpznjZe7A2M,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_08,rwf2000,train,data/raw/rwf2000/train/Fight/dxzvtJ4gPC0_1.avi,1,violent,dxzvtJ4gPC0,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_09,rwf2000,train,data/raw/rwf2000/train/Fight/fRYqXRRcqCs_0.avi,1,violent,fRYqXRRcqCs,2026,one clip per source group; training-only; exclude groups present in validation/test
+violent_10,rwf2000,train,data/raw/rwf2000/train/Fight/adg5WJ6y_1.avi,1,violent,adg5WJ6y,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_01,rwf2000,train,data/raw/rwf2000/train/NonFight/14YZVngQ_0.avi,0,nonviolent,14YZVngQ,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_02,rwf2000,train,data/raw/rwf2000/train/NonFight/xTCvMktQ_0.avi,0,nonviolent,xTCvMktQ,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_03,rwf2000,train,data/raw/rwf2000/train/NonFight/gBBRxXBI_0.avi,0,nonviolent,gBBRxXBI,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_04,rwf2000,train,data/raw/rwf2000/train/NonFight/x7iljhbM_0.avi,0,nonviolent,x7iljhbM,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_05,rwf2000,train,data/raw/rwf2000/train/NonFight/TX2ePcRo_0.avi,0,nonviolent,TX2ePcRo,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_06,rwf2000,train,data/raw/rwf2000/train/NonFight/JWFfsHEG_0.avi,0,nonviolent,JWFfsHEG,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_07,rwf2000,train,data/raw/rwf2000/train/NonFight/_wVuRdfDHbE_0.avi,0,nonviolent,_wVuRdfDHbE,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_08,rwf2000,train,data/raw/rwf2000/train/NonFight/McDxnU7x_0.avi,0,nonviolent,McDxnU7x,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_09,rwf2000,train,data/raw/rwf2000/train/NonFight/WW8zIoiZ_0.avi,0,nonviolent,WW8zIoiZ,2026,one clip per source group; training-only; exclude groups present in validation/test
+nonviolent_10,rwf2000,train,data/raw/rwf2000/train/NonFight/X3mPJLe9_0.avi,0,nonviolent,X3mPJLe9,2026,one clip per source group; training-only; exclude groups present in validation/test

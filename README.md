@@ -23,3 +23,6 @@ The proposed system consists of three primary tasks:
 - [Clip-level inference API](docs/inference.md)
 - [Phase 8 Kaggle inference smoke notebook](notebooks/kaggle_phase8_inference_smoke.ipynb)
 - [Phase 8 packaging and reproducibility](docs/phase8_packaging_reproducibility.md)
+- [Phase 9 PDE/EKF design](docs/phase9_pde_ekf.md)
+- [Phase 10 motion-field extraction](docs/phase10_field_extraction.md)
+- [Phase 10 Kaggle field-visualization notebook](notebooks/kaggle_phase10_field_visualization.ipynb)

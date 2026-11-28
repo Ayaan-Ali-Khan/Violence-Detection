@@ -1,0 +1,87 @@
+# Phase 9 starting configuration. Priors/noise values are development defaults,
+# not calibrated parameters; tune them on the 20-clip training-only dev list.
+version: 1
+enabled: false
+
+field:
+  name: motion_intensity
+  source: smoothed_camera_compensated_grayscale_abs_difference
+  roi_source: interaction_crop_with_full_frame_fallback
+  decode_all_frames: true
+  native_fps: true
+  fallback_fps: 25.0
+  grayscale_conversion: bgr_to_gray
+  crop_work_size: 128
+  width: 16
+  height: 16
+  auxiliary_width: 32
+  auxiliary_height: 32
+  coordinate_system: normalized_roi
+  value_range: [0.0, 1.0]
+  camera_compensation: phase_correlation
+  phase_correlation_size: 256
+  phase_response_min: 0.05
+  maximum_camera_shift_fraction: 0.15
+  subtract_per_frame_median: true
+  noise_scale: robust_mad
+  noise_floor_gray: 1.0
+  noise_sigma_clip: 6.0
+  spatial_smoothing_sigma_px: 1.0
+  derivative_smoothing_sigma_grid: 0.5
+  skip_difference_if_fallback_mode_changes: true
+
+pde:
+  name: advection_diffusion_decay
+  equation: "dq_dt + u_dot_grad_q = diffusion * laplacian_q - decay * q"
+  parameter_scope: global_per_clip
+  advection_velocity_source: optical_flow
+  diffusion:
+    unit: normalized_roi_squared_per_second
+    initial_value: 0.05
+    estimate_in_log_space: true
+  decay:
+    unit: per_second
+    initial_value: 0.20
+    estimate_in_log_space: true
+  time_step_source: video_timestamps_or_fps
+  spatial_boundary: no_flux
+  integrator: explicit_euler
+  stability:
+    advection_cfl_limit: 0.5
+    diffusion_cfl_limit_per_axis: 0.25
+    adaptive_substeps: true
+    max_substeps_per_frame: 64
+
+reduced_state:
+  basis: dct2
+  mode_count: 12
+  include_constant_mode: true
+  state_layout:
+    - motion_field_coefficients
+    - log_diffusion
+    - log_decay
+
+ekf:
+  parameter_dynamics: random_walk
+  initial_field_variance: 0.25
+  initial_log_parameter_variance: 1.0
+  field_process_variance: 0.01
+  log_parameter_process_variance: 0.0001
+  observation_variance: 0.04
+  covariance_jitter: 1.0e-8
+  minimum_observation_frames: 8
+  maximum_normalized_innovation: 8.0
+
+output:
+  store_parameter_mean: true
+  store_parameter_std: true
+  store_parameter_trajectory_summary: true
+  store_motion_intensity_summary: true
+  store_normalized_residual: true
+  store_usable_frame_fraction: true
+  store_status_and_failure_reason: true
+
+development:
+  manifest: data/splits/pde_dev20.csv
+  seed: 2026
+  expected_clips_per_class: 10
