@@ -105,23 +105,48 @@ one estimate reached the configured maximum decay rate. This means the filter
 is useful as a numerical prototype, but its real-field coefficient estimates
 must not yet be treated as trustworthy incident features.
 
-The 20 raw RWF development videos are not mounted in this local workspace.
-`notebooks/kaggle_phase12_ekf_validation.ipynb` runs the synthetic checks and
-then processes the full training-only `pde_dev20.csv` manifest using the
-attached RWF-2000 and interaction crop-cache Kaggle datasets. It keeps the
-frozen Q/R values, records the checked-out commit, and writes per-clip health
-flags. Update this document and the calibration record after that Kaggle run.
+The full Kaggle run processed all 20 `pde_dev20.csv` training-only clips with
+the frozen config and temporal stride 5. All 20 videos decoded and produced
+fields. The checked-out source was commit
+`15b58eb3aa7944b42961dbd6e13fc9876913f309`, and the Kaggle worktree was clean.
+No additional Q/R calibration was run during this pass, and labels were not
+used to tune the filter.
+
+| Full 20-clip result | Value |
+|---|---:|
+| Clips processed | 20/20 (10 violent, 10 nonviolent) |
+| Per-clip filter health `ok` | 9/20 |
+| Per-clip flagged for innovation inconsistency or parameter-bound contact | 11/20 |
+| Median NIS/DOF | 0.871 |
+| NIS/DOF outside the `[0.5, 2.0]` health band | 6/20, all below 0.5 |
+| Clips with at least one coefficient bound hit | 6/20 |
+| Bound-hit updates | 12/580 (2.1%); one clip hit the maximum `lambda` bound on 6 updates |
+| Clips with strong local D/lambda sensitivity correlation | 0/20 |
+| Mean full-frame fallback rate | 29.9% |
+
+The clips with bound hits were `nonviolent_01`, `nonviolent_04`,
+`nonviolent_06`, `violent_05`, `violent_08`, and `violent_10`. The output
+retains each clip's parameters, uncertainty, NIS trajectory, fallback rate,
+identifiability metrics, and health status under `cache/phase12/phase12/`. A
+per-clip NIS and bound-hit overview is saved as
+`cache/phase12/phase12/dev_health.png`.
+
+The frozen config was retained. The full set has both low NIS ratios and
+occasional bound hits, so a single global Q/R change is not clearly supported
+by these diagnostics. The fitted effective velocity, D, and lambda values also
+overlap across classes; this is not evidence that they classify violence.
+There is no ground-truth PDE parameter trajectory for real videos, so real
+clip NEES cannot be computed. Do not interpret the coefficient estimates as
+validated incident features yet.
 
 ## Sensitivity and reproducibility
 
 The script writes `dev_qr_calibration.csv`, `dev_ekf_summary.csv`, per-clip
 NPZ trajectories, NIS/NEES plots, the identifiability report, and the ablation
 and sensitivity tables. It records `git rev-parse HEAD` and whether the
-worktree is dirty in `phase12_summary.json`. The local validation was run on
-the Phase 11 working tree before those changes were committed, so the recorded
-parent commit is not a standalone identifier for this implementation. The
-Kaggle run against the pushed clean commit supplies the reproducible Phase 12
-revision.
+worktree is dirty in `phase12_summary.json`. The full Kaggle output is the
+reproducible Phase 12 run for commit
+`15b58eb3aa7944b42961dbd6e13fc9876913f309`.
 
 Run the fast unit suite with:
 
