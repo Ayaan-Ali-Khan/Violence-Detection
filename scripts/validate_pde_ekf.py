@@ -7,10 +7,19 @@ from dataclasses import replace
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 import numpy as np
 import pandas as pd
+
+# Running a script by path puts ``scripts/`` on sys.path, not the repo's
+# ``src/`` package directory. Keep this executable from a clean Kaggle clone
+# without depending on editable installation or notebook parent-process state.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = REPO_ROOT / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from violence_detection.pde.ekf import (
     EKFConfig,
