@@ -1,6 +1,6 @@
-# Phase 9 starting configuration. Priors/noise values are development defaults,
-# not calibrated parameters; tune them on the 20-clip training-only dev list.
-version: 1
+# Phase 12 synthetic plus five-clip development calibration. Values remain
+# development settings; use a fresh training-only dev run before real inference.
+version: 2
 enabled: false
 
 field:
@@ -37,11 +37,11 @@ pde:
   advection_velocity_source: optical_flow
   diffusion:
     unit: normalized_roi_squared_per_second
-    initial_value: 0.05
+    initial_value: 0.02
     estimate_in_log_space: true
   decay:
     unit: per_second
-    initial_value: 0.20
+    initial_value: 0.15
     estimate_in_log_space: true
   time_step_source: video_timestamps_or_fps
   spatial_boundary: no_flux
@@ -49,9 +49,12 @@ pde:
   stability:
     advection_cfl_limit: 0.5
     diffusion_cfl_limit_per_axis: 0.25
+    positivity_cfl_limit: 0.9
     adaptive_substeps: true
     max_substeps_per_frame: 64
 
+# Phase 9's proposed compact production state; the Phase 12 EKF prototype below
+# uses the full 16x16 field so its state Jacobian can be checked directly.
 reduced_state:
   basis: dct2
   mode_count: 12
@@ -63,14 +66,29 @@ reduced_state:
 
 ekf:
   parameter_dynamics: random_walk
+  initial_velocity_x: 0.05
+  initial_velocity_y: -0.05
+  initial_velocity_variance: 0.04
+  initial_log_parameter_variance: 0.5
   initial_field_variance: 0.25
-  initial_log_parameter_variance: 1.0
-  field_process_variance: 0.01
-  log_parameter_process_variance: 0.0001
-  observation_variance: 0.04
-  covariance_jitter: 1.0e-8
+  field_process_variance: 0.0001
+  velocity_process_variance: 0.000001
+  log_parameter_process_variance: 0.000001
+  observation_variance: 0.03
+  covariance_jitter: 1.0e-9
+  maximum_velocity_abs: 1.0
+  minimum_diffusion: 0.00001
+  maximum_diffusion: 0.2
+  minimum_decay: 0.00001
+  maximum_decay: 5.0
   minimum_observation_frames: 8
   maximum_normalized_innovation: 8.0
+
+development_filter:
+  parameter_state_layout: [u_effective, v_effective, log_diffusion, log_decay]
+  velocity_parameterization: uniform_effective_advection
+  joint_field_state: full_16x16_grid
+  note: diagnostic_prototype_not_yet_used_by_video_inference
 
 output:
   store_parameter_mean: true
@@ -85,3 +103,13 @@ development:
   manifest: data/splits/pde_dev20.csv
   seed: 2026
   expected_clips_per_class: 10
+
+calibration:
+  status: frozen_after_initial_dev_subset
+  date: 2026-11-29
+  source: phase10_saved_motion_fields
+  clip_count: 5
+  temporal_stride: 5
+  class_labels_used_for_tuning: false
+  selection_rule: median_nis_ratio_with_parameter_bound_penalty
+  source_commit: recorded_in_phase12_summary_json
