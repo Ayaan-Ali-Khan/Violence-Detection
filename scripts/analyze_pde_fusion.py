@@ -28,6 +28,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -53,6 +54,7 @@ BASE_FEATURES = {
     "log_decay_uncertainty_final",
 }
 MODEL_C_VALUES = (0.01, 0.1, 1.0, 10.0)
+FUSION_PDE_FEATURES = ("nis_ratio_mean", "nis_ratio_p95", "innovation_rmse", "motion_p95")
 
 
 def _feature_columns(frame: pd.DataFrame) -> list[str]:
@@ -247,20 +249,17 @@ def _write_result_paragraph(metrics: pd.DataFrame, output_path: Path) -> None:
     by_name = metrics.set_index("model")
     swin = by_name.loc["Swin3D-T"]
     pde = by_name.loc["PDE-only logistic"]
-    fusion = by_name.loc["Swin3D-T + PDE logistic"]
+    fusion = by_name.loc["Swin3D-T + compact PDE logistic"]
     f1_delta = float(fusion["f1_violent"] - swin["f1_violent"])
     auc_delta = float(fusion["roc_auc"] - swin["roc_auc"])
-    direction = "improved" if f1_delta > 0.002 and auc_delta > 0.002 else (
-        "reduced" if f1_delta < -0.002 and auc_delta < -0.002 else "did not consistently improve"
-    )
+    change = f"changed violent-class F1 by {f1_delta:+.3f} and ROC AUC by {auc_delta:+.3f}"
     paragraph = (
         "On the untouched RWF-2000 official test split (400 eligible clips), the "
         f"Swin3D-T baseline achieved violent-class F1 {swin['f1_violent']:.3f} "
         f"and ROC AUC {swin['roc_auc']:.3f}. The PDE-only logistic model achieved "
         f"F1 {pde['f1_violent']:.3f} and ROC AUC {pde['roc_auc']:.3f}; the "
-        f"validation-fitted Swin3D-T + PDE stack achieved F1 {fusion['f1_violent']:.3f} "
-        f"and ROC AUC {fusion['roc_auc']:.3f}. Relative to Swin3D-T, fusion "
-        f"{direction} both headline metrics by {f1_delta:+.3f} F1 and {auc_delta:+.3f} AUC. "
+        f"the five-feature, cross-validated Swin3D-T + PDE stack achieved F1 {fusion['f1_violent']:.3f} "
+        f"and ROC AUC {fusion['roc_auc']:.3f}. Relative to Swin3D-T, fusion {change}. "
         "This is one held-out RWF test set and a small validation-fitted stack; it "
         "does not establish cross-dataset benefit because PDE trajectories were "
         "extracted only for RWF-2000."
@@ -352,11 +351,14 @@ def main() -> None:
         output / "swin3d_test_predictions.csv", index=False
     )
 
-    val_join = validation[["relative_path", *feature_columns, "label"]].merge(
+    missing_fusion_features = set(FUSION_PDE_FEATURES) - set(feature_columns)
+    if missing_fusion_features:
+        raise ValueError(f"Missing selected compact fusion features: {sorted(missing_fusion_features)}")
+    val_join = validation[["relative_path", *FUSION_PDE_FEATURES, "label"]].merge(
         swin_val[["relative_path", "violent_probability"]],
         on="relative_path", validate="one_to_one", how="inner"
     )
-    test_join = test[["relative_path", *feature_columns, "label"]].merge(
+    test_join = test[["relative_path", *FUSION_PDE_FEATURES, "label"]].merge(
         swin_test[["relative_path", "violent_probability"]],
         on="relative_path", validate="one_to_one", how="inner"
     )
@@ -366,21 +368,42 @@ def main() -> None:
     def add_swin_logit(joined: pd.DataFrame) -> np.ndarray:
         p = np.clip(joined["violent_probability"].to_numpy(dtype=np.float64), 1e-6, 1 - 1e-6)
         logit = np.log(p / (1 - p))
-        return np.column_stack([joined[feature_columns].to_numpy(dtype=np.float64), logit])
+        return np.column_stack(
+            [joined[list(FUSION_PDE_FEATURES)].to_numpy(dtype=np.float64), logit]
+        )
 
-    # The stack is fit only on out-of-sample validation probabilities; test is
-    # held back for one final report and its decision threshold is fixed at 0.5.
-    fusion_model = make_pipeline(
+    # Cross-validation keeps the small stack from using in-sample validation
+    # predictions to choose regularization or its operating threshold.
+    fusion_pipeline = make_pipeline(
         StandardScaler(),
-        LogisticRegression(C=1.0, class_weight="balanced", max_iter=2000,
+        LogisticRegression(class_weight="balanced", max_iter=2000,
                            solver="liblinear", random_state=42),
     )
     fusion_x_val = add_swin_logit(val_join)
     fusion_x_test = add_swin_logit(test_join)
     fusion_y_val = val_join["label"].to_numpy(dtype=np.int64)
     fusion_y_test = test_join["label"].to_numpy(dtype=np.int64)
-    fusion_model.fit(fusion_x_val, fusion_y_val)
-    fusion_val_p = fusion_model.predict_proba(fusion_x_val)[:, 1]
+    fusion_cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    fusion_search = GridSearchCV(
+        fusion_pipeline,
+        param_grid={"logisticregression__C": list(MODEL_C_VALUES)},
+        scoring="roc_auc",
+        cv=fusion_cv,
+        n_jobs=1,
+        refit=True,
+        return_train_score=False,
+    )
+    fusion_search.fit(fusion_x_val, fusion_y_val)
+    fusion_model = fusion_search.best_estimator_
+    fusion_oof_probability = cross_val_predict(
+        fusion_model,
+        fusion_x_val,
+        fusion_y_val,
+        cv=fusion_cv,
+        method="predict_proba",
+        n_jobs=1,
+    )[:, 1]
+    fusion_threshold = _best_threshold(fusion_y_val, fusion_oof_probability)
     fusion_test_p = fusion_model.predict_proba(fusion_x_test)[:, 1]
     fusion_output = output / "fusion"
     fusion_output.mkdir(parents=True, exist_ok=True)
@@ -388,27 +411,51 @@ def main() -> None:
     (fusion_output / "fit_metadata.json").write_text(
         json.dumps(
             {
-                "fit_split": "RWF-2000 validation",
+                "fit_split": "RWF-2000 validation; 5-fold stratified cross-validation",
                 "fit_rows": int(len(fusion_y_val)),
+                "cross_validation_best_C": float(fusion_search.best_params_["logisticregression__C"]),
+                "cross_validation_mean_roc_auc": float(fusion_search.best_score_),
+                "cross_validation_folds": 5,
+                "cross_validation_seed": 42,
                 "base_probability_source": "Phase 7 Swin3D-T validation predictions",
-                "test_threshold": 0.5,
-                "features": [*feature_columns, "swin3d_probability_logit"],
-                "warning": "Validation fit metrics are in-sample; do not use them as the reported result.",
+                "test_threshold": fusion_threshold,
+                "features": [*FUSION_PDE_FEATURES, "swin3d_probability_logit"],
+                "warning": "The reported estimate is the untouched official test split; validation OOF metrics are for tuning only.",
             },
             indent=2,
         ),
         encoding="utf-8",
     )
-    (fusion_output / "validation_fit_metrics_diagnostic_only.json").write_text(
-        json.dumps(_metrics(fusion_y_val, fusion_val_p, 0.5), indent=2, allow_nan=False),
+    (fusion_output / "validation_oof_metrics_for_tuning.json").write_text(
+        json.dumps(
+            {
+                **_metrics(fusion_y_val, fusion_oof_probability, fusion_threshold),
+                "selected_C": float(fusion_search.best_params_["logisticregression__C"]),
+                "cv_mean_roc_auc": float(fusion_search.best_score_),
+                "note": "Out-of-fold validation predictions; used for model/threshold tuning, not final generalization claim.",
+            },
+            indent=2,
+            allow_nan=False,
+        ),
         encoding="utf-8",
     )
-    fusion_metrics = _metrics(fusion_y_test, fusion_test_p, 0.5)
-    fusion_metrics.update({"model": "Swin3D-T + PDE logistic", "threshold_source": "fixed 0.5"})
+    stale_diagnostic = fusion_output / "validation_fit_metrics_diagnostic_only.json"
+    if stale_diagnostic.exists():
+        stale_diagnostic.unlink()
+    fusion_metrics = _metrics(fusion_y_test, fusion_test_p, fusion_threshold)
+    fusion_metrics.update(
+        {
+            "model": "Swin3D-T + compact PDE logistic",
+            "threshold_source": "5-fold OOF validation F1",
+            "fusion_feature_count": int(fusion_x_val.shape[1]),
+        }
+    )
     (fusion_output / "test_metrics.json").write_text(
         json.dumps(fusion_metrics, indent=2, allow_nan=False), encoding="utf-8"
     )
-    _prediction_frame(test_join["relative_path"], fusion_y_test, fusion_test_p, 0.5).to_csv(
+    _prediction_frame(
+        test_join["relative_path"], fusion_y_test, fusion_test_p, fusion_threshold
+    ).to_csv(
         fusion_output / "test_predictions.csv", index=False
     )
 
@@ -424,8 +471,9 @@ def main() -> None:
                 "feature_count": len(feature_columns),
                 "pde_model_selection": "C selected by validation ROC AUC from train-only fits",
                 "pde_decision_threshold": pde_threshold,
-                "fusion_fit_split": "validation",
-                "fusion_test_threshold": 0.5,
+                "fusion_feature_columns": [*FUSION_PDE_FEATURES, "swin3d_probability_logit"],
+                "fusion_fit_protocol": "5-fold stratified CV on validation; final refit on all validation rows",
+                "fusion_test_threshold": fusion_threshold,
                 "test_used_for_fitting_or_selection": False,
                 "gpu_training": "Not used; these are small tabular logistic regressions. CNN inference probabilities are precomputed.",
             },
