@@ -39,6 +39,9 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> None:
 def _atomic_csv(path: Path, frame: pd.DataFrame) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
+    if frame.empty and len(frame.columns) == 0:
+        # Keep zero-row tables parseable by pandas and spreadsheet tools.
+        frame = pd.DataFrame(columns=["clip_id", "status"])
     frame.to_csv(temporary, index=False)
     temporary.replace(path)
 
@@ -219,6 +222,19 @@ def _write_tables(
     excluded_success = success_frame[
         ~success_frame.get("is_eligible", pd.Series(dtype=bool)).astype(bool)
     ] if len(success_frame) else success_frame
+    failure_columns = [
+        "clip_id",
+        "dataset",
+        "split",
+        "relative_path",
+        "label",
+        "label_name",
+        "is_eligible",
+        "exclusion_reason",
+        "status",
+        "error_type",
+        "reason",
+    ]
     failure_frame = pd.DataFrame(
         [
             {
@@ -238,7 +254,8 @@ def _write_tables(
                 )
             }
             for record in failed
-        ]
+        ],
+        columns=failure_columns,
     )
     index_frame = pd.DataFrame(
         [
