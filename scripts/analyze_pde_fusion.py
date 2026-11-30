@@ -100,28 +100,31 @@ def _load_predictions(path: Path, expected_split: str, features: pd.DataFrame) -
         raise ValueError(f"Swin3D predictions missing columns: {sorted(missing)}")
     if frame["relative_path"].duplicated().any():
         raise ValueError(f"Swin3D {expected_split} predictions contain duplicate paths")
+    if "split" in frame and not frame["split"].astype(str).eq(expected_split).all():
+        found = frame["split"].astype(str).value_counts().to_dict()
+        raise ValueError(f"Swin3D file expected split {expected_split}, found {found}")
     frame["label"] = frame["label"].astype(int)
     frame["violent_probability"] = pd.to_numeric(frame["violent_probability"], errors="coerce")
     if frame["violent_probability"].isna().any() or not frame["violent_probability"].between(0, 1).all():
         raise ValueError(f"Swin3D {expected_split} probabilities are invalid")
+    feature_keys = features[["relative_path", "split", "label"]].rename(
+        columns={"split": "feature_split", "label": "feature_label"}
+    )
     merged = frame.merge(
-        features[["relative_path", "split", "label"]],
+        feature_keys,
         on="relative_path",
         how="left",
-        suffixes=("_swin", "_feature"),
         validate="one_to_one",
         indicator=True,
     )
     if not merged["_merge"].eq("both").all():
         missing_paths = merged.loc[merged["_merge"] != "both", "relative_path"].head().tolist()
         raise ValueError(f"Swin3D predictions do not map to eligible PDE rows: {missing_paths}")
-    if not merged["split"].eq(expected_split).all():
+    if not merged["feature_split"].eq(expected_split).all():
         raise ValueError(f"Swin3D {expected_split} predictions include another split")
-    if not (merged["label_swin"] == merged["label_feature"]).all():
+    if not (merged["label"] == merged["feature_label"]).all():
         raise ValueError(f"Swin3D labels disagree with PDE feature labels on {expected_split}")
-    return merged.drop(columns=["_merge", "split", "label_feature"]).rename(
-        columns={"label_swin": "label"}
-    )
+    return merged.drop(columns=["_merge", "feature_split", "feature_label"])
 
 
 def _metrics(y_true: np.ndarray, probability: np.ndarray, threshold: float) -> dict[str, Any]:
