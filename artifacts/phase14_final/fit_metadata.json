@@ -1,0 +1,18 @@
+{
+  "fit_split": "RWF-2000 validation; 5-fold stratified cross-validation",
+  "fit_rows": 318,
+  "cross_validation_best_C": 1.0,
+  "cross_validation_mean_roc_auc": 0.9868006552419354,
+  "cross_validation_folds": 5,
+  "cross_validation_seed": 42,
+  "base_probability_source": "Phase 7 Swin3D-T validation predictions",
+  "test_threshold": 0.6282246600996113,
+  "features": [
+    "nis_ratio_mean",
+    "nis_ratio_p95",
+    "innovation_rmse",
+    "motion_p95",
+    "swin3d_probability_logit"
+  ],
+  "warning": "The reported estimate is the untouched official test split; validation OOF metrics are for tuning only."
+}
